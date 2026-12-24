@@ -1,0 +1,34 @@
+name: Public site
+# Runs the tests, then puts the app on the gh-pages branch that serves the live page.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: site
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: pip install playwright && python3 tests/browser.py
+      - name: Publish
+        run: |
+          git fetch -q origin gh-pages:gh-pages
+          git worktree add -q ../pages gh-pages
+          cd ../pages
+          git rm -rq --ignore-unmatch .
+          cp -r "$GITHUB_WORKSPACE"/{index.html,manifest.webmanifest,sw.js,css,js,fonts,icons} .
+          touch .nojekyll
+          git add -A
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git diff --cached --quiet || git commit -qm "Publish ${GITHUB_SHA::7}"
+          git push -q origin gh-pages

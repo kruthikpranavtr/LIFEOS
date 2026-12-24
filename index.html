@@ -1,70 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LifeOS - your day in one place</title>
-<style>
-:root{--bg:#0b132b;--card:#141f3f;--line:#2b3a67;--text:#eef1f6;--muted:#9aa6c4;--a:#14b8a6;--t:#fbbf24}
-*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:auto;padding:18px}
-h1{color:var(--a)}footer button{border-color:var(--t);color:var(--t)}nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
-button,input,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
-button{cursor:pointer}button[aria-selected=true],button.go{background:var(--a);border-color:var(--a);color:#111;font-weight:600}
-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}form input:first-child,textarea{flex:1;min-width:180px}
-li{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;list-style:none}
-li span{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}li.done span{text-decoration:line-through;color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.stats b{display:block;font-size:24px;color:var(--t)}small,.muted{color:var(--muted)}footer{margin-top:28px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LifeOS</title>
+<meta name="description" content="Tasks, habits, study, money, goals and journal in one place. Works without internet and keeps your data in your browser.">
+<meta name="theme-color" content="#f1f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b132b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<h1>LifeOS</h1><p class="muted">Tasks, habits, goals, money and notes. Everything stays in this browser.</p>
-<div class="stats" id="stats"></div>
-<nav id="tabs" role="tablist"></nav>
-<form id="form"></form>
-<ul id="list"></ul>
-<footer><button id="export">Export backup</button><button id="import">Import backup</button><input id="file" type="file" accept=".json" hidden></footer>
-<script>
-const KEY='lifeos-v1', TABS={tasks:'Tasks',habits:'Habits',goals:'Goals',money:'Expenses',journal:'Journal'};
-const blank=()=>({tasks:[],habits:[],goals:[],money:[],journal:[]});
-let data=blank(), tab='tasks';
-function clean(raw){const d=blank();for(const k in d)if(raw&&Array.isArray(raw[k]))d[k]=raw[k].filter(x=>x&&typeof x.text==='string');return d}
-try{data=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-const $=id=>document.getElementById(id);
-const day=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-function streak(h){const set=new Set(h.days||[]);const d=new Date();if(!set.has(day(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(day(d))){n++;d.setDate(d.getDate()-1)}return n}
-function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-function btn(text,fn){const b=el('button',text);b.type='button';b.onclick=()=>{fn();save()};return b}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}render()}
-function render(){
-  const today=day(), month=today.slice(0,7);
-  $('stats').replaceChildren(...[
-    [data.tasks.filter(t=>!t.done).length,'open tasks'],
-    [data.habits.filter(h=>(h.days||[]).includes(today)).length+'/'+data.habits.length,'habits today'],
-    [data.goals.length?Math.round(data.goals.reduce((s,g)=>s+(g.pct||0),0)/data.goals.length)+'%':'0%','goal progress'],
-    ['₹'+data.money.filter(m=>(m.date||'').startsWith(month)).reduce((s,m)=>s+(Number(m.amount)||0),0),'spent this month']
-  ].map(([v,l])=>{const d=el('div');d.append(el('b',v),el('small',l));return d}));
-  $('tabs').replaceChildren(...Object.entries(TABS).map(([k,name])=>{const b=el('button',name);b.setAttribute('aria-selected',k===tab);b.onclick=()=>{tab=k;buildForm();render()};return b}));
-  const items=data[tab];
-  $('list').replaceChildren(...(items.length?items.map((x,i)=>{
-    const li=el('li'), span=el('span',x.text);
-    if(tab==='tasks'){if(x.done)li.className='done';li.append(btn(x.done?'✓':'○',()=>x.done=!x.done),span)}
-    else if(tab==='habits'){const done=(x.days||[]).includes(today);li.append(btn(done?'✓':'○',()=>{x.days=done?x.days.filter(d=>d!==today):[...(x.days||[]),today]}),span,el('small',streak(x)+' day streak'))}
-    else if(tab==='goals'){li.append(span,el('small',(x.pct||0)+'%'),btn('-10',()=>x.pct=Math.max(0,(x.pct||0)-10)),btn('+10',()=>x.pct=Math.min(100,(x.pct||0)+10)))}
-    else if(tab==='money'){li.append(span,el('small',x.date),el('b','₹'+x.amount))}
-    else li.append(span,el('small',x.date));
-    li.append(btn('✕',()=>items.splice(i,1)));return li}):[el('p','Nothing here yet. Add your first one above.','muted')]));
-}
-function buildForm(){
-  const f=$('form');f.replaceChildren();
-  const text=el(tab==='journal'?'textarea':'input');text.required=true;text.placeholder={tasks:'New task',habits:'New habit',goals:'New goal',money:'What did you spend on?',journal:'How was today?'}[tab];f.append(text);
-  let amount;if(tab==='money'){amount=el('input');amount.type='number';amount.min='0';amount.step='any';amount.required=true;amount.placeholder='Amount';f.append(amount)}
-  f.append(el('button','Add','go'));
-  f.onsubmit=e=>{e.preventDefault();if(!text.value.trim())return;const x={text:text.value.trim(),date:day()};if(amount)x.amount=Number(amount.value);data[tab].unshift(x);f.reset();save()};
-}
-$('export').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='lifeos-backup.json';a.click()};
-$('import').onclick=()=>$('file').click();
-$('file').onchange=async e=>{try{const next=clean(JSON.parse(await e.target.files[0].text()));if(confirm('Replace current data with this backup?')){data=next;save()}}catch(err){alert('That file is not a LifeOS backup.')}e.target.value=''};
-buildForm();render();
-</script>
+<a class="skip" href="#main" onclick="document.querySelector('main').focus();return false">Skip to the page</a>
+<aside><a class="brand" href="#today"><img src="icons/icon.svg" alt="" width="28" height="28">LifeOS</a><button id="add" class="main" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button><nav aria-label="Pages"></nav></aside>
+<main id="main" tabindex="-1"><noscript>LifeOS needs JavaScript to run.</noscript></main>
+<div id="notes" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
